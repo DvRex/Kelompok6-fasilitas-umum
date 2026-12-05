@@ -194,29 +194,52 @@ def perlu_konfirmasi_petugas(hasil: Dict[str, str]) -> bool:
 
 
 if __name__ == "__main__":
-    print("=== Uji Terminal Core Logic — Kelompok 6 (Fasilitas Umum) ===")
-    print("Ketik 'keluar' untuk mengakhiri sesi.\n")
+    # Warna ANSI bawaan terminal (tanpa pustaka tambahan)
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+    CYAN = "\033[96m"
+    GREEN = "\033[92m"
+    YELLOW = "\033[93m"
+    RED = "\033[91m"
+    DIM = "\033[90m"
 
+    GARIS = "=" * 68
+    SEKAT = "-" * 68
+
+    print(f"\n{CYAN}{BOLD}{GARIS}")
+    print("  UJI TERMINAL CORE LOGIC — KELOMPOK 6 (FASILITAS UMUM)")
+    print(f"{GARIS}{RESET}")
+    print(f"{DIM}  Ketik teks keluhan lalu tekan Enter. Ketik 'keluar' untuk selesai.{RESET}\n")
+
+    nomor_uji = 1
     while True:
         try:
-            teks_keluhan = input("Masukkan keluhan fasilitas: ").strip()
+            teks_keluhan = input(f"{BOLD}[Uji #{nomor_uji}] Masukkan keluhan:{RESET} ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\nSesi pengujian dihentikan.")
+            print(f"\n{DIM}Sesi pengujian dihentikan.{RESET}")
             break
 
         if teks_keluhan.lower() in ("keluar", "exit", "quit"):
-            print("Sesi pengujian selesai.")
+            print(f"\n{CYAN}{GARIS}")
+            print("  Sesi pengujian selesai.")
+            print(f"{GARIS}{RESET}\n")
             break
 
         try:
             hasil_analisis = analisis_tiket(teks_keluhan)
-            print("\nKeluaran JSON Tervalidasi:")
-            print(json.dumps(hasil_analisis, indent=2, ensure_ascii=False))
+            print(f"\n{DIM}{SEKAT}{RESET}")
+            print(f"{GREEN}{BOLD}  Keluaran JSON Tervalidasi:{RESET}")
+            for baris in json.dumps(hasil_analisis, indent=2, ensure_ascii=False).splitlines():
+                print(f"{GREEN}  {baris}{RESET}")
+
             if perlu_konfirmasi_petugas(hasil_analisis):
                 print(
-                    "[PERHATIAN HITL] Terdeteksi indikasi keselamatan / urgensi tinggi — "
-                    "wajib dikonfirmasi petugas sebelum tindakan lapangan."
+                    f"\n{YELLOW}{BOLD}  [PERHATIAN HITL]{RESET}{YELLOW} Terdeteksi indikasi keselamatan / urgensi tinggi.\n"
+                    f"  Wajib dikonfirmasi petugas sebelum tindakan lapangan.{RESET}"
                 )
-            print()
+            else:
+                print(f"\n{DIM}  [Status HITL] Aman — tidak memerlukan eskalasi darurat.{RESET}")
+            print(f"{DIM}{SEKAT}{RESET}\n")
+            nomor_uji += 1
         except Exception as err:
-            print(f"\n[ERROR] {err}\n")
+            print(f"\n{RED}{BOLD}  [ERROR]{RESET} {RED}{err}{RESET}\n")
