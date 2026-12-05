@@ -31,8 +31,8 @@ Repositori purwarupa **Core Logic (Sprint 1)** Mata Kuliah Kecerdasan Buatan Pra
 
 ### 1. Clone Repositori
 ```bash
-git clone <URL_REPOSITORI_GIT_TIM_ANDA>
-cd <NAMA_FOLDER_REPOSITORI>
+git clone <https://github.com/DvRex/Kelompok6-fasilitas-umum>
+cd <kelompok6-fasilitas-umum>
 ```
 Pastikan seluruh anggota kelompok menjalankan `git pull` untuk sinkronisasi.
 

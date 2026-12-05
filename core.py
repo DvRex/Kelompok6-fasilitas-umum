@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 REQUEST_TIMEOUT_SECONDS = 30
 
 REQUIRED_KEYS = (
@@ -83,7 +83,6 @@ def _validasi_skema(data: object) -> Dict[str, str]:
             f"Respons JSON tidak lengkap. Kunci wajib yang hilang: {', '.join(kunci_hilang)}"
         )
 
-    # Normalisasi nilai menjadi string bersih
     hasil: Dict[str, str] = {}
     for kunci in REQUIRED_KEYS:
         nilai = data.get(kunci)
@@ -124,11 +123,8 @@ def analisis_tiket(keluhan: str) -> Dict[str, str]:
             "GEMINI_API_KEY belum diatur. Salin .env.example menjadi .env lalu isi kunci API Anda."
         )
 
-    model = os.getenv("GEMINI_MODEL", GEMINI_MODEL).strip() or "gemini-2.5-flash"
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
+    model = os.getenv("GEMINI_MODEL", GEMINI_MODEL).strip() or "gemini-3.5-flash-lite"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     prompt_lengkap = f"{SYSTEM_PROMPT}\n\nTeks Keluhan Pengguna:\n{keluhan.strip()}"
     payload = {
@@ -144,7 +140,10 @@ def analisis_tiket(keluhan: str) -> Dict[str, str]:
             "responseMimeType": "application/json",
         },
     }
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
 
     try:
         response = requests.post(
@@ -157,6 +156,11 @@ def analisis_tiket(keluhan: str) -> Dict[str, str]:
     except requests.exceptions.Timeout as exc:
         raise TimeoutError(
             f"Permintaan ke API LLM melebihi batas waktu ({REQUEST_TIMEOUT_SECONDS} detik)."
+        ) from exc
+    except requests.exceptions.HTTPError as exc:
+        detail = response.text[:300] if response is not None else str(exc)
+        raise RuntimeError(
+            f"Gagal menghubungi API LLM (HTTP {response.status_code}): {detail}"
         ) from exc
     except requests.exceptions.RequestException as exc:
         raise RuntimeError(f"Gagal menghubungi API LLM: {exc}") from exc
