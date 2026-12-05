@@ -1,0 +1,19 @@
+# Variabel lingkungan & rahasia API (WAJIB diabaikan)
+.env
+
+# Virtual environment
+env/
+venv/
+.venv/
+
+# Cache Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
