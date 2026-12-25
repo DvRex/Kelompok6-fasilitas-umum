@@ -501,6 +501,7 @@ with kolom_kiri:
                             },
                         )
                         st.session_state["riwayat_sesi"] = st.session_state["riwayat_sesi"][:5]
+                        st.rerun()
                     except Exception:
                         st.error(
                             "Koneksi ke layanan AI gagal atau respons tidak dapat diproses. "
