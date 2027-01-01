@@ -1,6 +1,7 @@
 import html
 from datetime import datetime
 import streamlit as st
+import streamlit.components.v1 as components
 from core import AnalisisError, MAX_INPUT_CHARS, analisis_tiket, perlu_konfirmasi_petugas
 
 st.set_page_config(
@@ -365,6 +366,9 @@ if "riwayat_sesi" not in st.session_state:
 if "sedang_memproses" not in st.session_state:
     st.session_state["sedang_memproses"] = False
 
+if "pesan_status" not in st.session_state:
+    st.session_state["pesan_status"] = None    
+
 def pilih_contoh(kunci: str) -> None:
     st.session_state["input_keluhan"] = CONTOH_KASUS[kunci]
 
@@ -375,12 +379,15 @@ def buka_riwayat(indeks: int) -> None:
     st.session_state["hasil_terakhir"] = item["hasil"]
     st.session_state["waktu_terakhir"] = item["waktu"]
 
+def mulai_analisis() -> None:
+    st.session_state["pesan_status"] = None
+    st.session_state["sedang_memproses"] = True
 
 def reset_form() -> None:
     st.session_state["input_keluhan"] = ""
     st.session_state.pop("hasil_terakhir", None)
     st.session_state.pop("waktu_terakhir", None)
-
+    st.session_state["pesan_status"] = None
 
 def badge_urgensi(nilai: str) -> str:
     teks = html.escape(nilai)
@@ -478,13 +485,40 @@ with kolom_kiri:
             key="input_keluhan",
         )
 
-    st.caption(f"Panjang teks: {len(keluhan)} / {MAX_INPUT_CHARS} karakter")
+        warna_counter = "#f87171" if len(keluhan) > MAX_INPUT_CHARS else "#94a3b8"
+        st.markdown(
+            f'<div id="counter-keluhan" style="font-size:0.82rem; color:{warna_counter}; margin-top:-6px; margin-bottom:10px;">'
+            f"Panjang teks: {len(keluhan)} / {MAX_INPUT_CHARS} karakter</div>",
+            unsafe_allow_html=True,
+        )
+        components.html(
+            f"""
+            <script>
+            const doc = window.parent.document;
+            if (!doc._k6CounterBound) {{
+                doc._k6CounterBound = true;
+                doc.addEventListener("input", function (e) {{
+                    if (e.target && e.target.tagName === "TEXTAREA") {{
+                        const el = doc.getElementById("counter-keluhan");
+                        if (el) {{
+                            const n = e.target.value.length;
+                            el.textContent = "Panjang teks: " + n + " / {MAX_INPUT_CHARS} karakter";
+                            el.style.color = n > {MAX_INPUT_CHARS} ? "#f87171" : "#94a3b8";
+                        }}
+                    }}
+                }});
+            }}
+            </script>
+            """,
+            height=0,
+        )
 
     b1, b2 = st.columns([1.6, 1.0])
     with b1:
-        tombol_analisis = st.button(
+        st.button(
             "Analisis Laporan",
             type="primary",
+            on_click=mulai_analisis,
             disabled=st.session_state["sedang_memproses"],
             use_container_width=True,
         )
@@ -497,14 +531,22 @@ with kolom_kiri:
             use_container_width=True,
         )
 
-    if tombol_analisis:
+    if st.session_state["sedang_memproses"]:
         if not keluhan.strip():
-            st.warning("Masukan tidak boleh kosong. Silakan isi teks terlebih dahulu.")
+            st.session_state["pesan_status"] = (
+                "warning",
+                "Masukan tidak boleh kosong. Silakan isi teks terlebih dahulu.",
+            )
+            st.session_state["sedang_memproses"] = False
+            st.rerun()
         elif len(keluhan) > MAX_INPUT_CHARS:
-            st.warning(f"Teks terlalu panjang. Ringkas maksimal {MAX_INPUT_CHARS} karakter.")
+            st.session_state["pesan_status"] = (
+                "warning",
+                f"Teks terlalu panjang. Ringkas maksimal {MAX_INPUT_CHARS} karakter.",
+            )
+            st.session_state["sedang_memproses"] = False
+            st.rerun()
         else:
-            st.session_state["sedang_memproses"] = True
-            berhasil = False
             try:
                 with st.spinner("Menganalisis laporan melalui modul inti..."):
                     hasil = analisis_tiket(keluhan)
@@ -520,15 +562,23 @@ with kolom_kiri:
                         },
                     )
                     st.session_state["riwayat_sesi"] = st.session_state["riwayat_sesi"][:5]
-                    berhasil = True
             except AnalisisError as err:
-                st.error(str(err))
+                st.session_state["pesan_status"] = ("error", str(err))
             except Exception:
-                st.error("Terjadi kendala tak terduga pada sistem. Silakan coba beberapa saat lagi.")
+                st.session_state["pesan_status"] = (
+                    "error",
+                    "Terjadi kendala tak terduga pada sistem. Silakan coba beberapa saat lagi.",
+                )
             finally:
                 st.session_state["sedang_memproses"] = False
-            if berhasil:
-                st.rerun()
+            st.rerun()
+
+    if st.session_state["pesan_status"]:
+        jenis_pesan, isi_pesan = st.session_state["pesan_status"]
+        if jenis_pesan == "warning":
+            st.warning(isi_pesan)
+        else:
+            st.error(isi_pesan)
 
     # Riwayat Analisis Sesi (tanpa memanggil API ulang)
     if st.session_state["riwayat_sesi"]:
