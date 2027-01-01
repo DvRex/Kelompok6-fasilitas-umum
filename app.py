@@ -1,7 +1,7 @@
 import html
 from datetime import datetime
 import streamlit as st
-from core import analisis_tiket, perlu_konfirmasi_petugas
+from core import AnalisisError, MAX_INPUT_CHARS, analisis_tiket, perlu_konfirmasi_petugas
 
 st.set_page_config(
     page_title="Triase Fasilitas Umum — Kelompok 6",
@@ -362,6 +362,8 @@ ICON_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-line
 if "riwayat_sesi" not in st.session_state:
     st.session_state["riwayat_sesi"] = []
 
+if "sedang_memproses" not in st.session_state:
+    st.session_state["sedang_memproses"] = False
 
 def pilih_contoh(kunci: str) -> None:
     st.session_state["input_keluhan"] = CONTOH_KASUS[kunci]
@@ -476,38 +478,57 @@ with kolom_kiri:
             key="input_keluhan",
         )
 
-        b1, b2 = st.columns([1.6, 1.0])
-        with b1:
-            tombol_analisis = st.button("Analisis Laporan", type="primary", use_container_width=True)
-        with b2:
-            st.button("Bersihkan", type="secondary", on_click=reset_form, use_container_width=True)
+    st.caption(f"Panjang teks: {len(keluhan)} / {MAX_INPUT_CHARS} karakter")
 
-        if tombol_analisis:
-            if not keluhan.strip():
-                st.warning("Laporan keluhan belum diisi. Silakan ketik keluhan atau pilih contoh di sidebar.")
-            else:
+    b1, b2 = st.columns([1.6, 1.0])
+    with b1:
+        tombol_analisis = st.button(
+            "Analisis Laporan",
+            type="primary",
+            disabled=st.session_state["sedang_memproses"],
+            use_container_width=True,
+        )
+    with b2:
+        st.button(
+            "Bersihkan",
+            type="secondary",
+            on_click=reset_form,
+            disabled=st.session_state["sedang_memproses"],
+            use_container_width=True,
+        )
+
+    if tombol_analisis:
+        if not keluhan.strip():
+            st.warning("Masukan tidak boleh kosong. Silakan isi teks terlebih dahulu.")
+        elif len(keluhan) > MAX_INPUT_CHARS:
+            st.warning(f"Teks terlalu panjang. Ringkas maksimal {MAX_INPUT_CHARS} karakter.")
+        else:
+            st.session_state["sedang_memproses"] = True
+            berhasil = False
+            try:
                 with st.spinner("Menganalisis laporan melalui modul inti..."):
-                    try:
-                        hasil = analisis_tiket(keluhan)
-                        waktu = datetime.now().strftime("%H:%M:%S")
-                        st.session_state["hasil_terakhir"] = hasil
-                        st.session_state["waktu_terakhir"] = waktu
-                        st.session_state["riwayat_sesi"].insert(
-                            0,
-                            {
-                                "waktu": waktu,
-                                "teks": keluhan.strip(),
-                                "hasil": hasil,
-                            },
-                        )
-                        st.session_state["riwayat_sesi"] = st.session_state["riwayat_sesi"][:5]
-                        st.rerun()
-                    except Exception:
-                        st.error(
-                            "Koneksi ke layanan AI gagal atau respons tidak dapat diproses. "
-                            "Periksa koneksi internet Anda lalu coba kembali."
-                        )
-                        st.stop()
+                    hasil = analisis_tiket(keluhan)
+                    waktu = datetime.now().strftime("%H:%M:%S")
+                    st.session_state["hasil_terakhir"] = hasil
+                    st.session_state["waktu_terakhir"] = waktu
+                    st.session_state["riwayat_sesi"].insert(
+                        0,
+                        {
+                            "waktu": waktu,
+                            "teks": keluhan.strip(),
+                            "hasil": hasil,
+                        },
+                    )
+                    st.session_state["riwayat_sesi"] = st.session_state["riwayat_sesi"][:5]
+                    berhasil = True
+            except AnalisisError as err:
+                st.error(str(err))
+            except Exception:
+                st.error("Terjadi kendala tak terduga pada sistem. Silakan coba beberapa saat lagi.")
+            finally:
+                st.session_state["sedang_memproses"] = False
+            if berhasil:
+                st.rerun()
 
     # Riwayat Analisis Sesi (tanpa memanggil API ulang)
     if st.session_state["riwayat_sesi"]:
